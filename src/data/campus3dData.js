@@ -2,6 +2,94 @@
 
 const UNIFIED_ROOM_COLOR = '#60a5fa';
 
+// =========================================================================
+// 棟ごとの配置オフセット（航空写真と縮尺バーからの実測補正）
+//   dx, dz : その棟の全座標（部屋・設備・EV・吹き抜け・外形）に加える移動量(m)
+//   grow   : 棟の外形（buildingZones）だけを広げる量。部屋の座標は動かさない。
+//            minX/minZ は負の値で外側へ、maxX/maxZ は正の値で外側へ広がる。
+// 数値を変えるだけで微調整できる。dx/dz/grow を 0 にすれば元の配置に戻る。
+// =========================================================================
+export const BUILDING_LAYOUT = {
+  b1: { dx: 0, dz: 0, grow: { maxX: 6 } }, // 写真では約78m（データは72m）。東側を延長
+  b2: { dx: 0, dz: 0 },
+  b3: { dx: 10, dz: 0 },
+  b6: { dx: 10, dz: 0 },
+  b5: { dx: -20, dz: 0 },
+  b4: { dx: -20, dz: 0, grow: { minX: -18 } }, // 写真では幅約76m（データは58m）
+};
+
+const NO_OFFSET = { dx: 0, dz: 0 };
+export const getBuildingOffset = (key) => BUILDING_LAYOUT[key] || NO_OFFSET;
+
+// id ('6-101' / 'ev-2-1f' / 'wc-10' など) から棟を判定
+const keyFromId = (id = '') => {
+  const m = /^(?:ev-)?(\d)-/.exec(id);
+  if (m) return `b${m[1]}`;
+  if (id.startsWith('wc-')) return 'b1';
+  return null;
+};
+
+// 外形・吹き抜けの名前 ('3号館' / '6・3号館 連絡通路' など) から棟を判定
+const keyFromZoneName = (name = '') => {
+  if (name.startsWith('6・3')) return 'b6';
+  if (name.startsWith('1・2')) return 'b1';
+  const m = /^(\d)号館/.exec(name);
+  return m ? `b${m[1]}` : null;
+};
+
+const AREA_DEFAULT_KEY = { 'area-1236': 'b1', 'area-5': 'b5', 'area-4': 'b4' };
+
+const moveItem = (item, areaKey) => {
+  const o = getBuildingOffset(keyFromId(item.id) || AREA_DEFAULT_KEY[areaKey]);
+  return { ...item, x: item.x + o.dx, z: item.z + o.dz };
+};
+
+const moveVoid = (v, areaKey) => {
+  const o = getBuildingOffset(keyFromZoneName(v.name) || AREA_DEFAULT_KEY[areaKey]);
+  return { ...v, x: v.x + o.dx, z: v.z + o.dz };
+};
+
+const moveZone = (zone) => {
+  const key = keyFromZoneName(zone.name);
+  if (key) {
+    const o = getBuildingOffset(key);
+    // 外形の拡張は棟本体（'N号館…'）だけ。連絡通路などには掛けない
+    const g = /^\d号館/.test(zone.name) ? o.grow || {} : {};
+    return {
+      ...zone,
+      minX: zone.minX + o.dx + (g.minX || 0),
+      maxX: zone.maxX + o.dx + (g.maxX || 0),
+      minZ: zone.minZ + o.dz + (g.minZ || 0),
+      maxZ: zone.maxZ + o.dz + (g.maxZ || 0),
+    };
+  }
+  // 棟どうしをつなぐ2Fデッキは、つなぐ相手の棟が動いた分だけ伸ばす
+  if (zone.name.startsWith('中庭デッキ')) return { ...zone, maxX: zone.maxX + getBuildingOffset('b6').dx };
+  if (zone.name.startsWith('正門')) return { ...zone, maxX: zone.maxX + getBuildingOffset('b3').dx };
+  return zone;
+};
+
+export function applyBuildingLayout(raw) {
+  const out = {};
+  for (const [areaKey, area] of Object.entries(raw)) {
+    const areaOffset = getBuildingOffset(AREA_DEFAULT_KEY[areaKey]);
+    const floors = {};
+    for (const [floorKey, data] of Object.entries(area.floors)) {
+      floors[floorKey] = {
+        ...data,
+        spawn: data.spawn ? [data.spawn[0] + areaOffset.dx, data.spawn[1] + areaOffset.dz] : data.spawn,
+        buildingZones: data.buildingZones?.map(moveZone),
+        rooms: data.rooms?.map((r) => moveItem(r, areaKey)),
+        facilities: data.facilities?.map((f) => moveItem(f, areaKey)),
+        elevators: data.elevators?.map((e) => moveItem(e, areaKey)),
+        voids: data.voids?.map((v) => moveVoid(v, areaKey)),
+      };
+    }
+    out[areaKey] = { ...area, floors };
+  }
+  return out;
+}
+
 // 1号館 10F・11F・12F 共通の研究室グリッド生成ヘルパー
 function createBldg1LabFloor(floorNum, centerNorthRoom, south1005Room, hasVoid = false) {
   const f = floorNum;
@@ -81,7 +169,7 @@ function createBldg1LabFloor(floorNum, centerNorthRoom, south1005Room, hasVoid =
   };
 }
 
-export const CAMPUS_3D_BUILDINGS = {
+const RAW_CAMPUS_3D_BUILDINGS = {
   // =========================================================================
   // 右側街区：1号館・2号館・3号館・6号館
   // =========================================================================
@@ -757,3 +845,6 @@ export const CAMPUS_3D_BUILDINGS = {
     },
   },
 };
+
+// 棟ごとのオフセットを適用した最終データ（ビューアはこれを読む）
+export const CAMPUS_3D_BUILDINGS = applyBuildingLayout(RAW_CAMPUS_3D_BUILDINGS);

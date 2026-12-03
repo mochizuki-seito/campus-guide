@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { CAMPUS_3D_BUILDINGS } from '../data/campus3dData';
+import { CAMPUS_3D_BUILDINGS, getBuildingOffset } from '../data/campus3dData';
 
 // スマホ用 360度バーチャルスティック
 function VirtualJoystick({ joystickRef }) {
@@ -291,6 +291,31 @@ function TrafficSignal({ position, rotation = [0, 0, 0] }) {
   );
 }
 
+// =========================================================================
+// 棟ごとの配置オフセット（campus3dData.js の BUILDING_LAYOUT と連動）
+// 道路・信号・階段・入口・当たり判定などの直書き座標は、ここの値で動く。
+// =========================================================================
+const B1 = getBuildingOffset('b1');
+const B3 = getBuildingOffset('b3');
+const B4 = getBuildingOffset('b4');
+const B5 = getBuildingOffset('b5');
+const B6 = getBuildingOffset('b6');
+const D3 = B3.dx; // 3号館
+const D4 = B4.dx; // 4号館
+const D5 = B5.dx; // 5号館
+const D6 = B6.dx; // 6号館
+
+const ROAD_W = 18;
+const ROAD_X = (14 + (-16 + D5)) / 2; // 大通りの中心X（2号館の西端と5号館の東端の中間）
+const ROAD_WEST = ROAD_X - ROAD_W / 2;
+const ROAD_EAST = ROAD_X + ROAD_W / 2;
+const WEST_EDGE = -114 + D4 + (B4.grow?.minX || 0); // 4号館の西端
+const EAST_EDGE = Math.max(84 + (B1.grow?.maxX || 0), 80 + D6, 78 + D3); // 右街区の東端
+const LEFT_MIN = WEST_EDGE - 6; // 左街区の舗装の西端
+const LEFT_MAX = ROAD_WEST - 2; // 左街区の舗装の東端
+const RIGHT_MIN = ROAD_EAST + 2; // 右街区の舗装の西端
+const RIGHT_MAX = EAST_EDGE + 8; // 右街区の舗装の東端
+
 // キャンパス道路・信号・芝生広場・モニュメント広場・屋外階段B・5号館3階段＆2F連絡通路
 function CampusScenery({ currentFloor }) {
   const floorNum = parseInt(currentFloor.replace('F', ''), 10) || 1;
@@ -305,67 +330,67 @@ function CampusScenery({ currentFloor }) {
       </mesh>
 
       {/* 右側街区（1・2・3・6号館）敷地舗装 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[48, groundY - 0.1, 4]} receiveShadow>
-        <planeGeometry args={[84, 128]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(RIGHT_MIN + RIGHT_MAX) / 2, groundY - 0.1, 4]} receiveShadow>
+        <planeGeometry args={[RIGHT_MAX - RIGHT_MIN, 128]} />
         <meshStandardMaterial color="#d6d3d1" roughness={0.85} />
       </mesh>
 
       {/* 左側街区（5・4号館）敷地舗装 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-66, groundY - 0.1, -31]} receiveShadow>
-        <planeGeometry args={[108, 44]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(LEFT_MIN + LEFT_MAX) / 2, groundY - 0.1, -31]} receiveShadow>
+        <planeGeometry args={[LEFT_MAX - LEFT_MIN, 44]} />
         <meshStandardMaterial color="#d6d3d1" roughness={0.85} />
       </mesh>
 
       {/* 5号館北側（センタープロムナード側）の芝生広場 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-34, groundY - 0.04, -55]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-34 + D5, groundY - 0.04, -55]} receiveShadow>
         <planeGeometry args={[30, 8]} />
         <meshStandardMaterial color="#4d7c0f" roughness={0.9} />
       </mesh>
 
       {/* 左側街区の南側ブロック */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-66, groundY - 0.08, 22]} receiveShadow>
-        <planeGeometry args={[104, 38]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(LEFT_MIN + LEFT_MAX) / 2, groundY - 0.08, 22]} receiveShadow>
+        <planeGeometry args={[LEFT_MAX - LEFT_MIN, 38]} />
         <meshStandardMaterial color="#64748b" roughness={0.9} />
       </mesh>
 
       {/* =================================================================== */}
       {/* 1. 道路・センタープロムナード・信号＆横断歩道                       */}
       {/* =================================================================== */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-15, groundY - 0.05, -66]} receiveShadow>
-        <planeGeometry args={[216, 10]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(LEFT_MIN + RIGHT_MAX) / 2, groundY - 0.05, -66]} receiveShadow>
+        <planeGeometry args={[RIGHT_MAX - LEFT_MIN, 10]} />
         <meshStandardMaterial color="#e7e5e4" roughness={0.8} />
       </mesh>
-      <Html position={[-30, groundY + 0.3, -66]} center distanceFactor={42}>
+      <Html position={[-30 + D5, groundY + 0.3, -66]} center distanceFactor={42}>
         <div className="bg-slate-800/80 text-white px-3 py-0.5 rounded-full text-xs font-bold tracking-wider pointer-events-none select-none whitespace-nowrap">
           センタープロムナード
         </div>
       </Html>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1, groundY - 0.06, 8]} receiveShadow>
-        <planeGeometry args={[18, 130]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, groundY - 0.06, 8]} receiveShadow>
+        <planeGeometry args={[ROAD_W, 130]} />
         <meshStandardMaterial color="#334155" roughness={0.9} />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-66, groundY - 0.06, -2]} receiveShadow>
-        <planeGeometry args={[112, 8]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(LEFT_MIN + ROAD_WEST) / 2, groundY - 0.06, -2]} receiveShadow>
+        <planeGeometry args={[ROAD_WEST - LEFT_MIN, 8]} />
         <meshStandardMaterial color="#334155" roughness={0.9} />
       </mesh>
 
       {/* 5号館 南東角の信号前1F入口（風除室）直結の横断歩道＆信号 */}
       {[-3.5, -1.75, 0, 1.75, 3.5].map((zOff, i) => (
-        <mesh key={`cw-main-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[-1, groundY - 0.02, -16.5 + zOff]}>
+        <mesh key={`cw-main-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, groundY - 0.02, -16.5 + zOff]}>
           <planeGeometry args={[16, 1.0]} />
           <meshBasicMaterial color="#f8fafc" />
         </mesh>
       ))}
-      <TrafficSignal position={[-11, groundY, -11.5]} rotation={[0, Math.PI / 2, 0]} />
-      <TrafficSignal position={[9, groundY, -21.5]} rotation={[0, -Math.PI / 2, 0]} />
+      <TrafficSignal position={[ROAD_WEST - 1, groundY, -11.5]} rotation={[0, Math.PI / 2, 0]} />
+      <TrafficSignal position={[ROAD_EAST + 1, groundY, -21.5]} rotation={[0, -Math.PI / 2, 0]} />
 
       {/* =================================================================== */}
       {/* 5号館 1Fの3つの階段（配置図準拠）＆ 2F連絡通路（北西側）            */}
       {/* =================================================================== */}
       {/* 階段①：南東（信号前風除室横：Z=-22から南Z=-14.5へ上る） */}
-      <group position={[-23.5, groundY, -22]}>
+      <group position={[-23.5 + D5, groundY, -22]}>
         {Array.from({ length: 12 }).map((_, i) => {
           const stepY = (i + 0.5) * (3.4 / 12);
           const stepZ = (i + 0.5) * (7.5 / 12);
@@ -379,7 +404,7 @@ function CampusScenery({ currentFloor }) {
       </group>
 
       {/* 階段②：学生ホール吹き抜け大階段（Z=-29から北Z=-43へ上る） */}
-      <group position={[-26.2, groundY, -29]}>
+      <group position={[-26.2 + D5, groundY, -29]}>
         {Array.from({ length: 14 }).map((_, i) => {
           const stepY = (i + 0.5) * (3.4 / 14);
           const stepZ = -(i + 0.5) * (14 / 14);
@@ -393,7 +418,7 @@ function CampusScenery({ currentFloor }) {
       </group>
 
       {/* 階段③：北西（5-101教室北側：東X=-41から西X=-51へ上り2F入口・連絡通路へ） */}
-      <group position={[-41, groundY, -45.5]}>
+      <group position={[-41 + D5, groundY, -45.5]}>
         {Array.from({ length: 12 }).map((_, i) => {
           const stepY = (i + 0.5) * (3.4 / 12);
           const stepX = -(i + 0.5) * (10 / 12);
@@ -407,16 +432,16 @@ function CampusScenery({ currentFloor }) {
       </group>
 
       {/* 5号館 ⇔ 4号館 2F連絡通路（北西の2F出入り口横：Z=-44） */}
-      <mesh position={[-54, groundY + 3.4, -44]} castShadow receiveShadow>
-        <boxGeometry args={[4.4, 0.4, 8]} />
+      <mesh position={[(-108 + D4 + D5) / 2, groundY + 3.4, -44]} castShadow receiveShadow>
+        <boxGeometry args={[4.4 + (D5 - D4), 0.4, 8]} />
         <meshStandardMaterial color="#cbd5e1" />
       </mesh>
 
       {/* =================================================================== */}
       {/* 2. 中庭（パティオ）・モニュメント広場・屋外階段B・正門デッキ         */}
       {/* =================================================================== */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[42, groundY - 0.03, 6]} receiveShadow>
-        <planeGeometry args={[8, 44]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[42 + D6 / 2, groundY - 0.03, 6]} receiveShadow>
+        <planeGeometry args={[8 + D6, 44]} />
         <meshStandardMaterial color="#9a3412" roughness={0.85} />
       </mesh>
 
@@ -434,9 +459,9 @@ function CampusScenery({ currentFloor }) {
         </div>
       </Html>
 
-      <group position={[29, groundY, -36]}>
+      <group position={[29 + D3 / 2, groundY, -36]}>
         <mesh position={[0, 3.5, 0]} castShadow receiveShadow>
-          <boxGeometry args={[30, 0.6, 36]} />
+          <boxGeometry args={[30 + D3, 0.6, 36]} />
           <meshStandardMaterial color="#e7e5e4" transparent opacity={0.92} />
         </mesh>
         {[-11, 0, 11].map((px, i) => (
@@ -458,7 +483,7 @@ function CampusScenery({ currentFloor }) {
       </group>
 
       {/* 屋外階段B */}
-      <group position={[40, groundY, -18]}>
+      <group position={[40 + D3, groundY, -18]}>
         {Array.from({ length: 14 }).map((_, i) => {
           const stepY = (i + 0.5) * (3.5 / 14);
           const stepZ = -(i + 0.5) * (14 / 14);
@@ -498,7 +523,7 @@ function CampusScenery({ currentFloor }) {
 
       {/* 街路樹 */}
       {[-45, -30, -5, 18, 40].map((z, i) => (
-        <CampusTree key={`tree-road-${i}`} position={[10, groundY, z]} scale={1.0} leafColor="#4d7c0f" />
+        <CampusTree key={`tree-road-${i}`} position={[ROAD_EAST + 1, groundY, z]} scale={1.0} leafColor="#4d7c0f" />
       ))}
     </group>
   );
@@ -890,7 +915,7 @@ function PlayerController({
         return true;
       }
     } else {
-      if (nextX < -122 || nextX > 92 || nextZ < -72 || nextZ > 68) return true;
+      if (nextX < LEFT_MIN - 4 || nextX > RIGHT_MAX + 4 || nextZ < -72 || nextZ > 68) return true;
     }
 
     const margin = 0.45;
@@ -1020,7 +1045,7 @@ function PlayerController({
     const pz = posRef.current.z;
 
     // 屋外階段B（X: 36.4〜43.6, Z: -32〜-18）での高さ追従＆1F⇔2F自動切替
-    if (currentFloor === '1F' && px >= 36.4 && px <= 43.6 && pz <= -18 && pz >= -32) {
+    if (currentFloor === '1F' && px >= 36.4 + D3 && px <= 43.6 + D3 && pz <= -18 && pz >= -32) {
       const progress = (-18 - pz) / 14;
       playerY = progress * 3.5;
       if (pz <= -31.2 && stairCooldownRef.current <= 0) {
@@ -1028,14 +1053,14 @@ function PlayerController({
         posRef.current.z = -33.5;
         onFloorAutoSwitch('2F');
       }
-    } else if (currentFloor === '2F' && px >= 36.4 && px <= 43.6 && pz >= -32 && pz <= -29.5 && stairCooldownRef.current <= 0) {
+    } else if (currentFloor === '2F' && px >= 36.4 + D3 && px <= 43.6 + D3 && pz >= -32 && pz <= -29.5 && stairCooldownRef.current <= 0) {
       stairCooldownRef.current = 1.0;
       posRef.current.z = -29.5;
       onFloorAutoSwitch('1F');
     }
 
     // 5号館 階段①：南東（信号前風除室横：Z=-22からZ=-14.5へ上る）
-    if (currentFloor === '1F' && px >= -25.5 && px <= -21.5 && pz >= -22 && pz <= -14.5) {
+    if (currentFloor === '1F' && px >= -25.5 + D5 && px <= -21.5 + D5 && pz >= -22 && pz <= -14.5) {
       const progress = (pz - -22) / 7.5;
       playerY = progress * 3.4;
       if (pz >= -15.2 && stairCooldownRef.current <= 0) {
@@ -1043,14 +1068,14 @@ function PlayerController({
         posRef.current.z = -16.5;
         onFloorAutoSwitch('2F');
       }
-    } else if (currentFloor === '2F' && px >= -25.5 && px <= -21.5 && pz >= -15.8 && pz <= -14.5 && stairCooldownRef.current <= 0) {
+    } else if (currentFloor === '2F' && px >= -25.5 + D5 && px <= -21.5 + D5 && pz >= -15.8 && pz <= -14.5 && stairCooldownRef.current <= 0) {
       stairCooldownRef.current = 1.0;
       posRef.current.z = -22.5;
       onFloorAutoSwitch('1F');
     }
 
     // 5号館 階段②：学生ホール吹き抜け大階段（Z=-29から北Z=-43へ上る）
-    if (currentFloor === '1F' && px >= -27.5 && px <= -24.9 && pz >= -43 && pz <= -29) {
+    if (currentFloor === '1F' && px >= -27.5 + D5 && px <= -24.9 + D5 && pz >= -43 && pz <= -29) {
       const progress = (-29 - pz) / 14;
       playerY = progress * 3.4;
       if (pz <= -42.3 && stairCooldownRef.current <= 0) {
@@ -1058,25 +1083,25 @@ function PlayerController({
         posRef.current.z = -44.2;
         onFloorAutoSwitch('2F');
       }
-    } else if (currentFloor === '2F' && px >= -27.5 && px <= -24.9 && pz >= -43.5 && pz <= -41.5 && stairCooldownRef.current <= 0) {
+    } else if (currentFloor === '2F' && px >= -27.5 + D5 && px <= -24.9 + D5 && pz >= -43.5 && pz <= -41.5 && stairCooldownRef.current <= 0) {
       stairCooldownRef.current = 1.0;
       posRef.current.z = -28.2;
       onFloorAutoSwitch('1F');
     }
 
     // 5号館 階段③：北西（5-101教室北側：東X=-41から西X=-51へ上り2F入口・連絡通路へ）
-    if (currentFloor === '1F' && px >= -51 && px <= -41 && pz >= -47.5 && pz <= -43.5) {
-      const progress = (-41 - px) / 10;
+    if (currentFloor === '1F' && px >= -51 + D5 && px <= -41 + D5 && pz >= -47.5 && pz <= -43.5) {
+      const progress = (-41 + D5 - px) / 10;
       playerY = progress * 3.4;
-      if (px <= -50.3 && stairCooldownRef.current <= 0) {
+      if (px <= -50.3 + D5 && stairCooldownRef.current <= 0) {
         stairCooldownRef.current = 1.0;
-        posRef.current.x = -50.2;
+        posRef.current.x = -50.2 + D5;
         posRef.current.z = -43.5;
         onFloorAutoSwitch('2F');
       }
-    } else if (currentFloor === '2F' && px >= -51.5 && px <= -49.5 && pz >= -47.5 && pz <= -44.8 && stairCooldownRef.current <= 0) {
+    } else if (currentFloor === '2F' && px >= -51.5 + D5 && px <= -49.5 + D5 && pz >= -47.5 && pz <= -44.8 && stairCooldownRef.current <= 0) {
       stairCooldownRef.current = 1.0;
-      posRef.current.x = -40.2;
+      posRef.current.x = -40.2 + D5;
       posRef.current.z = -45.5;
       onFloorAutoSwitch('1F');
     }
@@ -1090,8 +1115,8 @@ function PlayerController({
     );
     let areaLabel = currentZone ? currentZone.name : '';
     if (!areaLabel && currentFloor === '1F') {
-      if (px >= -10 && px <= 8) areaLabel = '大通り・信号（横断歩道）';
-      else if (px > 8) areaLabel = '1・2・3・6号館 屋外広場';
+      if (px >= ROAD_WEST && px <= ROAD_EAST) areaLabel = '大通り・信号（横断歩道）';
+      else if (px > ROAD_EAST) areaLabel = '1・2・3・6号館 屋外広場';
       else areaLabel = '4・5号館 屋外歩道・芝生広場';
     }
     if (areaLabel && areaLabel !== lastBldgRef.current) {
@@ -1198,15 +1223,15 @@ export default function ThreeCampusViewer({ onClose }) {
         { label: '1号館 1F入口', x: 44, z: 52, side: 'south' },
         { label: '1号館 中庭側1F入口', x: 44, z: 30, side: 'north' },
         { label: '2号館 1F入口', x: 24, z: -14, side: 'north' },
-        { label: '3号館 1F入口', x: 44, z: -22, side: 'west' },
-        { label: '6号館 北1F入口', x: 60, z: -12, side: 'north' },
-        { label: '6号館 南1F入口', x: 54, z: 24, side: 'south' },
+        { label: '3号館 1F入口', x: 44 + D3, z: -22, side: 'west' },
+        { label: '6号館 北1F入口', x: 60 + D6, z: -12, side: 'north' },
+        { label: '6号館 南1F入口', x: 54 + D6, z: 24, side: 'south' },
         // 5号館 1F入口①：信号・横断歩道の目の前（南東角・風除室）
-        { label: '5号館 1F入口（信号前）', x: -16, z: -16.5, side: 'east' },
+        { label: '5号館 1F入口（信号前）', x: -16 + D5, z: -16.5, side: 'east' },
         // 5号館 1F入口②：北側中央（芝生広場・センタープロムナード側・風除室）
-        { label: '5号館 北1F入口（芝生広場側）', x: -34, z: -48, side: 'north' },
+        { label: '5号館 北1F入口（芝生広場側）', x: -34 + D5, z: -48, side: 'north' },
         // 4号館 1F入口
-        { label: '4号館 1F入口', x: -96, z: -48, side: 'north' }
+        { label: '4号館 1F入口', x: -96 + D4, z: -48, side: 'north' }
       );
     }
 
@@ -1214,8 +1239,8 @@ export default function ThreeCampusViewer({ onClose }) {
       // 5号館⇔4号館 2F連絡通路（北西側の2F出入り口のすぐ横）
       buildingZones.push({
         name: '5・4号館 2F連絡通路',
-        minX: -56,
-        maxX: -52,
+        minX: -56 + D4,
+        maxX: -52 + D5,
         minZ: -48,
         maxZ: -40,
         floorColor: '#cbd5e1',
@@ -1223,16 +1248,16 @@ export default function ThreeCampusViewer({ onClose }) {
       });
 
       entrances.push(
-        { label: '正門（Main Gate）', x: 30, z: -54, side: 'north' },
+        { label: '正門（Main Gate）', x: 30 + D3 / 2, z: -54, side: 'north' },
         { label: '1号館 2F入口', x: 44, z: 30, side: 'north' },
         { label: '2号館 2F入口', x: 36, z: 14, side: 'east' },
-        { label: '3号館 2F入口', x: 44, z: -46, side: 'west' },
-        { label: '6号館 北2F入口', x: 48, z: -6, side: 'west' },
-        { label: '6号館 南2F入口', x: 48, z: 18, side: 'west' },
-        { label: '5号館 2F入口', x: -48, z: -48, side: 'north' },
-        { label: '5号館 2F連絡通路口', x: -52, z: -44, side: 'west' },
-        { label: '4号館 2F連絡通路口', x: -56, z: -44, side: 'east' },
-        { label: '4号館 2F入口', x: -60, z: -48, side: 'north' }
+        { label: '3号館 2F入口', x: 44 + D3, z: -46, side: 'west' },
+        { label: '6号館 北2F入口', x: 48 + D6, z: -6, side: 'west' },
+        { label: '6号館 南2F入口', x: 48 + D6, z: 18, side: 'west' },
+        { label: '5号館 2F入口', x: -48 + D5, z: -48, side: 'north' },
+        { label: '5号館 2F連絡通路口', x: -52 + D5, z: -44, side: 'west' },
+        { label: '4号館 2F連絡通路口', x: -56 + D4, z: -44, side: 'east' },
+        { label: '4号館 2F入口', x: -60 + D4, z: -48, side: 'north' }
       );
     }
 
@@ -1275,15 +1300,15 @@ export default function ThreeCampusViewer({ onClose }) {
       setTeleportTarget({ coords: [44, 41], ts: Date.now() });
     } else if (area === 'signal') {
       setCurrentFloor('1F');
-      setTeleportTarget({ coords: [-11, -16.5], ts: Date.now() });
+      setTeleportTarget({ coords: [ROAD_X - 10, -16.5], ts: Date.now() });
     } else if (area === '5') {
       const targetFl = ['1F', '2F', '3F', '4F', '5F', '6F', '7F'].includes(currentFloor) ? currentFloor : '1F';
       setCurrentFloor(targetFl);
-      setTeleportTarget({ coords: [-20, -18], ts: Date.now() });
+      setTeleportTarget({ coords: [-20 + D5, -18], ts: Date.now() });
     } else if (area === '4') {
       const targetFl = ['1F', '2F', '3F', '4F', '5F'].includes(currentFloor) ? currentFloor : '1F';
       setCurrentFloor(targetFl);
-      setTeleportTarget({ coords: [-96, -42], ts: Date.now() });
+      setTeleportTarget({ coords: [-96 + D4, -42], ts: Date.now() });
     }
   };
 
