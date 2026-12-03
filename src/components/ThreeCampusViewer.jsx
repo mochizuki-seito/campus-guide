@@ -316,6 +316,15 @@ const LEFT_MAX = ROAD_WEST - 2; // 左街区の舗装の東端
 const RIGHT_MIN = ROAD_EAST + 2; // 右街区の舗装の西端
 const RIGHT_MAX = EAST_EDGE + 8; // 右街区の舗装の東端
 
+// 2Fで見える「下り階段」の表示位置（1Fの階段と同じ範囲。top=2F側の上り口がある端）
+//   axis: 階段の長手方向 / topSign: 上り口が +側(1) か −側(-1) か
+const STAIRS_DOWN_2F = [
+  { id: 'b5-se', label: '階段 ↓1F（南東）', cx: -23.5 + D5, cz: -18.25, w: 3.6, len: 7.5, axis: 'z', topSign: 1 },
+  { id: 'b5-atrium', label: '大階段 ↓1F（学生ホール）', cx: -26.2 + D5, cz: -36, w: 2.4, len: 14, axis: 'z', topSign: -1 },
+  { id: 'b5-nw', label: '北西階段 ↓1F', cx: -46 + D5, cz: -45.5, w: 3.6, len: 10, axis: 'x', topSign: -1 },
+  { id: 'b-out', label: '屋外階段B ↓1F', cx: 40 + D3, cz: -25, w: 7.2, len: 14, axis: 'z', topSign: -1 },
+];
+
 // キャンパス道路・信号・芝生広場・モニュメント広場・屋外階段B・5号館3階段＆2F連絡通路
 function CampusScenery({ currentFloor }) {
   const floorNum = parseInt(currentFloor.replace('F', ''), 10) || 1;
@@ -445,8 +454,8 @@ function CampusScenery({ currentFloor }) {
         <meshStandardMaterial color="#9a3412" roughness={0.85} />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[26, groundY - 0.02, -34]} receiveShadow>
-        <planeGeometry args={[26, 36]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[23, groundY - 0.02, -34]} receiveShadow>
+        <planeGeometry args={[16, 16]} />
         <meshStandardMaterial color="#f5f5f4" roughness={0.75} />
       </mesh>
       <mesh position={[23, groundY + 0.6, -34]} castShadow>
@@ -459,12 +468,12 @@ function CampusScenery({ currentFloor }) {
         </div>
       </Html>
 
-      <group position={[29 + D3 / 2, groundY, -36]}>
+      <group position={[40 + D3 / 2, groundY, -36]}>
         <mesh position={[0, 3.5, 0]} castShadow receiveShadow>
-          <boxGeometry args={[30 + D3, 0.6, 36]} />
+          <boxGeometry args={[8 + D3, 0.6, 36]} />
           <meshStandardMaterial color="#e7e5e4" transparent opacity={0.92} />
         </mesh>
-        {[-11, 0, 11].map((px, i) => (
+        {[-(2 + D3 / 2), 2 + D3 / 2].map((px, i) => (
           <React.Fragment key={`pil-${i}`}>
             <mesh position={[px, 1.75, -14]} castShadow>
               <cylinderGeometry args={[0.3, 0.3, 3.5, 16]} />
@@ -555,8 +564,9 @@ function BuildingPerimeterWalls({ zone, entrances, isCurrentFloor }) {
 
     for (const ent of sideEnts) {
       const center = isHorizontal ? ent.x : ent.z;
-      const dStart = Math.max(start, center - doorW / 2);
-      const dEnd = Math.min(end, center + doorW / 2);
+      const half = (ent.width ?? doorW) / 2;
+      const dStart = Math.max(start, center - half);
+      const dEnd = Math.min(end, center + half);
       if (dStart > cursor + 0.2) {
         segments.push({ from: cursor, to: dStart });
       }
@@ -593,13 +603,52 @@ function BuildingPerimeterWalls({ zone, entrances, isCurrentFloor }) {
   );
 }
 
+// 2Fの床には穴が無いので、階段の位置を「踏み板の模様＋手すり＋上り口の光る床」で示す
+function StairDownMarker({ stair }) {
+  const { cx, cz, w, len, axis, topSign } = stair;
+  const angle = axis === 'z' ? (topSign > 0 ? 0 : Math.PI) : topSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+  const n = Math.max(4, Math.round(len / 1.0));
+  const pitch = len / n;
+  return (
+    <group position={[cx, 0, cz]} rotation={[0, angle, 0]}>
+      {/* 階段の範囲（ローカルz+側が上り口） */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
+        <planeGeometry args={[w, len]} />
+        <meshBasicMaterial color="#1e293b" transparent opacity={0.8} />
+      </mesh>
+      {Array.from({ length: n }).map((_, i) => (
+        <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, -len / 2 + (i + 0.5) * pitch]}>
+          <planeGeometry args={[w - 0.3, pitch * 0.55]} />
+          <meshBasicMaterial color={i % 2 === 0 ? '#e2e8f0' : '#94a3b8'} />
+        </mesh>
+      ))}
+      {[-1, 1].map((sd) => (
+        <mesh key={sd} position={[(sd * w) / 2, 0.45, 0]}>
+          <boxGeometry args={[0.12, 0.9, len]} />
+          <meshStandardMaterial color="#64748b" />
+        </mesh>
+      ))}
+      {/* 上り口（ここから下りる） */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, len / 2 - 1.2]}>
+        <planeGeometry args={[w, 2.4]} />
+        <meshBasicMaterial color="#f59e0b" transparent opacity={0.55} />
+      </mesh>
+      <Html position={[0, 2.4, len / 2 - 1.2]} center distanceFactor={28} zIndexRange={[15, 0]}>
+        <div className="px-2 py-0.5 rounded text-[10px] font-extrabold whitespace-nowrap shadow-md border pointer-events-none select-none bg-amber-600 text-white border-amber-200">
+          🪜 {stair.label}
+        </div>
+      </Html>
+    </group>
+  );
+}
+
 // 入り口ゲートサイン（1F入口 / 2F入口）
 function EntranceGateMarker({ entrance }) {
   const is2F = entrance.label.includes('2F');
   return (
     <group position={[entrance.x, 0, entrance.z]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-        <planeGeometry args={[3.6, 2.2]} />
+        <planeGeometry args={[entrance.width ?? 3.6, 2.2]} />
         <meshBasicMaterial color={is2F ? '#0284c7' : '#d97706'} transparent opacity={0.45} />
       </mesh>
       <Html position={[0, 2.6, 0]} center distanceFactor={28} zIndexRange={[15, 0]}>
@@ -879,7 +928,6 @@ function PlayerController({
   // 建物の外周壁当たり判定（入口ゲート開口部は通過可能）
   const isBlockedByBuildingPerimeter = (px, pz, zone, entrances) => {
     const wallThick = 0.36;
-    const halfDoor = 2.0;
 
     const nearNorth = Math.abs(pz - zone.minZ) <= wallThick && px >= zone.minX - wallThick && px <= zone.maxX + wallThick;
     const nearSouth = Math.abs(pz - zone.maxZ) <= wallThick && px >= zone.minX - wallThick && px <= zone.maxX + wallThick;
@@ -889,6 +937,16 @@ function PlayerController({
     if (!nearNorth && !nearSouth && !nearWest && !nearEast) return false;
 
     for (const ent of entrances) {
+      // 他の棟の入口が、この棟の壁に穴を開けないよう、この棟の外壁上にある入口だけを見る
+      if (
+        ent.x < zone.minX - 0.5 ||
+        ent.x > zone.maxX + 0.5 ||
+        ent.z < zone.minZ - 0.5 ||
+        ent.z > zone.maxZ + 0.5
+      ) {
+        continue;
+      }
+      const halfDoor = (ent.width ?? 4) / 2;
       if (nearNorth && ent.side === 'north' && Math.abs(px - ent.x) <= halfDoor) return false;
       if (nearSouth && ent.side === 'south' && Math.abs(px - ent.x) <= halfDoor) return false;
       if (nearWest && ent.side === 'west' && Math.abs(pz - ent.z) <= halfDoor) return false;
@@ -1220,12 +1278,13 @@ export default function ThreeCampusViewer({ onClose }) {
     // 各号館の 1F入口・2F入口 配置（5号館1F平面図＆案内板準拠）
     if (currentFloor === '1F') {
       entrances.push(
-        { label: '1号館 1F入口', x: 44, z: 52, side: 'south' },
-        { label: '1号館 中庭側1F入口', x: 44, z: 30, side: 'north' },
+        { label: '1号館 1F入口', x: 44, z: 52, side: 'south', width: 8 },
+        { label: '1号館 中庭側1F入口', x: 48, z: 30, side: 'north', width: 6 },
         { label: '2号館 1F入口', x: 24, z: -14, side: 'north' },
-        { label: '3号館 1F入口', x: 44 + D3, z: -22, side: 'west' },
-        { label: '6号館 北1F入口', x: 60 + D6, z: -12, side: 'north' },
-        { label: '6号館 南1F入口', x: 54 + D6, z: 24, side: 'south' },
+        { label: '3号館 1F入口', x: 44 + D3, z: -36, side: 'west', width: 5 },
+        { label: '6号館 北1F入口', x: 54 + D6, z: -12, side: 'north', width: 6 },
+        // 図面（1F）では6号館のエントランスホールは西側（中庭側）。南側は教室が壁いっぱいに並ぶ
+        { label: '6号館 西1F入口', x: 48 + D6, z: 6, side: 'west', width: 6 },
         // 5号館 1F入口①：信号・横断歩道の目の前（南東角・風除室）
         { label: '5号館 1F入口（信号前）', x: -16 + D5, z: -16.5, side: 'east' },
         // 5号館 1F入口②：北側中央（芝生広場・センタープロムナード側・風除室）
@@ -1248,12 +1307,13 @@ export default function ThreeCampusViewer({ onClose }) {
       });
 
       entrances.push(
-        { label: '正門（Main Gate）', x: 30 + D3 / 2, z: -54, side: 'north' },
-        { label: '1号館 2F入口', x: 44, z: 30, side: 'north' },
-        { label: '2号館 2F入口', x: 36, z: 14, side: 'east' },
+        { label: '正門（Main Gate）', x: 40 + D3 / 2, z: -54, side: 'north', width: 6 },
+        // 2Fは入口の正面（x=42〜48）が吹き抜けなので、吹き抜けの東隣の通路に置く
+        { label: '1号館 2F入口', x: 50.5, z: 30, side: 'north', width: 4 },
+        { label: '2号館 2F入口', x: 36, z: 20, side: 'east', width: 4 },
         { label: '3号館 2F入口', x: 44 + D3, z: -46, side: 'west' },
         { label: '6号館 北2F入口', x: 48 + D6, z: -6, side: 'west' },
-        { label: '6号館 南2F入口', x: 48 + D6, z: 18, side: 'west' },
+        { label: '6号館 西2F入口', x: 48 + D6, z: 4, side: 'west', width: 4 },
         { label: '5号館 2F入口', x: -48 + D5, z: -48, side: 'north' },
         { label: '5号館 2F連絡通路口', x: -52 + D5, z: -44, side: 'west' },
         { label: '4号館 2F連絡通路口', x: -56 + D4, z: -44, side: 'east' },
@@ -1479,6 +1539,9 @@ export default function ThreeCampusViewer({ onClose }) {
           {unifiedFloorData.entrances?.map((ent, idx) => (
             <EntranceGateMarker key={`ent-${idx}`} entrance={ent} />
           ))}
+
+          {/* 2F：下り階段の表示（1F⇔2Fの階段） */}
+          {currentFloor === '2F' && STAIRS_DOWN_2F.map((st) => <StairDownMarker key={st.id} stair={st} />)}
 
           {/* 吹き抜け */}
           {unifiedFloorData.voids?.map((v, idx) => (

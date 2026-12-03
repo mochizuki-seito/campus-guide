@@ -210,8 +210,6 @@ const RAW_CAMPUS_3D_BUILDINGS = {
           { id: '6-103', name: '6-103 教室', x: 68, z: -7, w: 16, d: 10, color: UNIFIED_ROOM_COLOR },
 
           // --- 3号館 1F ---
-          { id: '3-gakuyu', name: '学友会室', x: 48.5, z: -22, w: 7, d: 6, color: UNIFIED_ROOM_COLOR },
-          { id: '3-hall', name: '学生ホール\n自学自修スペース', x: 50, z: -35, w: 10, d: 16, color: UNIFIED_ROOM_COLOR },
           { id: '3-shop', name: 'カレッジショップ\nありあけ館(売店)', x: 50, z: -49, w: 10, d: 8, color: UNIFIED_ROOM_COLOR },
           { id: '3-shokudo', name: 'ありあけ食堂\n印刷・ブックセンター', x: 66, z: -49, w: 20, d: 8, color: UNIFIED_ROOM_COLOR },
           { id: '3-food', name: 'フードコート\n(大学食堂)', x: 66, z: -32, w: 20, d: 20, color: UNIFIED_ROOM_COLOR },
@@ -222,7 +220,9 @@ const RAW_CAMPUS_3D_BUILDINGS = {
           { id: '1-locker1', name: '更衣室・給湯室', x: 76, z: 47, w: 12, d: 9 },
           { id: '2-wc1', name: 'トイレ (W / M)', x: 19, z: -9, w: 9, d: 8 },
           { id: '6-core1', name: '階段・トイレ (W / M)', x: 61, z: 5, w: 9, d: 11 },
-          { id: '3-soko', name: '倉庫（屋外階段B下）', x: 48.5, z: -27, w: 7, d: 4 },
+          { id: '3-hall', name: '学生ホール\n自学自修スペース', x: 50, z: -35, w: 10, d: 16 },
+          { id: '3-gakuyu', name: '学友会室\n（屋外階段B下）', x: 41, z: -31, w: 9, d: 6 },
+          { id: '3-soko', name: '倉庫（学友会室）', x: 40, z: -25.5, w: 7.2, d: 5.5 },
         ],
         elevators: [
           { id: 'ev-1-1f', name: '1号館 中央EV', x: 46, z: 46, targets: ['1F', '2F', '3F', '4F', '5F', '6F', '7F', '8F', '9F', '10F', '11F', '12F', '13F'] },
@@ -237,8 +237,8 @@ const RAW_CAMPUS_3D_BUILDINGS = {
         buildingZones: [
           { name: '1号館', minX: 12, maxX: 84, minZ: 30, maxZ: 52, floorColor: '#e2e8f0' },
           { name: '2号館', minX: 14, maxX: 36, minZ: -14, maxZ: 24, floorColor: '#e2e8f0' },
-          { name: '中庭デッキ（2F連絡通路）', minX: 36, maxX: 48, minZ: -18, maxZ: 30, floorColor: '#e0f2fe' },
-          { name: '正門・エントランスデッキ', minX: 14, maxX: 44, minZ: -54, maxZ: -18, floorColor: '#e0f2fe' },
+          { name: '中庭デッキ（2F連絡通路）', minX: 36, maxX: 48, minZ: -18, maxZ: 30, floorColor: '#e0f2fe', isOutdoor: true },
+          { name: '正門・エントランスデッキ', minX: 36, maxX: 44, minZ: -54, maxZ: -18, floorColor: '#e0f2fe', isOutdoor: true },
           { name: '6号館', minX: 48, maxX: 80, minZ: -12, maxZ: 24, floorColor: '#e2e8f0' },
           { name: '3号館', minX: 44, maxX: 78, minZ: -54, maxZ: -18, floorColor: '#e2e8f0' },
         ],
