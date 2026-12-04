@@ -305,7 +305,7 @@ const D4 = B4.dx; // 4号館
 const D5 = B5.dx; // 5号館
 const D6 = B6.dx; // 6号館
 
-const ROAD_W = 18;
+const ROAD_W = 30;
 const ROAD_X = (14 + (-16 + D5)) / 2; // 大通りの中心X（2号館の西端と5号館の東端の中間）
 const ROAD_WEST = ROAD_X - ROAD_W / 2;
 const ROAD_EAST = ROAD_X + ROAD_W / 2;
@@ -385,10 +385,32 @@ function CampusScenery({ currentFloor }) {
         <meshStandardMaterial color="#334155" roughness={0.9} />
       </mesh>
 
+      {/* 大通り沿いの歩道（レンガ舗装）と生け垣：ストリートビューに合わせる */}
+      {[
+        [ROAD_EAST + 5, 10],
+        [ROAD_WEST - 5, 10],
+      ].map(([x, w], i) => (
+        <mesh key={`sidewalk-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[x, groundY - 0.07, 2]} receiveShadow>
+          <planeGeometry args={[w, 136]} />
+          <meshStandardMaterial color="#d8c3a0" roughness={0.9} />
+        </mesh>
+      ))}
+      {[
+        [ROAD_EAST + 3.2, -62, -25],
+        [ROAD_EAST + 3.2, -8, 66],
+        [ROAD_WEST - 3.2, -62, -25],
+        [ROAD_WEST - 3.2, 4, 66],
+      ].map(([x, z0, z1], i) => (
+        <mesh key={`hedge-${i}`} position={[x, groundY + 0.55, (z0 + z1) / 2]} castShadow>
+          <boxGeometry args={[1.8, 1.1, z1 - z0]} />
+          <meshStandardMaterial color="#3f7d3a" roughness={0.95} />
+        </mesh>
+      ))}
+
       {/* 5号館 南東角の信号前1F入口（風除室）直結の横断歩道＆信号 */}
       {[-3.5, -1.75, 0, 1.75, 3.5].map((zOff, i) => (
         <mesh key={`cw-main-${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, groundY - 0.02, -16.5 + zOff]}>
-          <planeGeometry args={[16, 1.0]} />
+          <planeGeometry args={[ROAD_W - 2, 1.0]} />
           <meshBasicMaterial color="#f8fafc" />
         </mesh>
       ))}
@@ -469,26 +491,30 @@ function CampusScenery({ currentFloor }) {
       </Html>
 
       <group position={[40 + D3 / 2, groundY, -36]}>
-        <mesh position={[0, 3.5, 0]} castShadow receiveShadow>
-          <boxGeometry args={[8 + D3, 0.6, 36]} />
+        {/* 階段Bの北側（階段を上り切った先）の板：z=-54〜-32 */}
+        <mesh position={[0, 3.5, -7]} castShadow receiveShadow>
+          <boxGeometry args={[8 + D3, 0.6, 22]} />
+          <meshStandardMaterial color="#e7e5e4" transparent opacity={0.92} />
+        </mesh>
+        {/* 階段Bの西脇（2号館側）の板：z=-32〜-18。階段の真上は空ける */}
+        <mesh position={[-3.8, 3.5, 11]} castShadow receiveShadow>
+          <boxGeometry args={[0.4 + D3, 0.6, 14]} />
           <meshStandardMaterial color="#e7e5e4" transparent opacity={0.92} />
         </mesh>
         {[-(2 + D3 / 2), 2 + D3 / 2].map((px, i) => (
           <React.Fragment key={`pil-${i}`}>
-            <mesh position={[px, 1.75, -14]} castShadow>
-              <cylinderGeometry args={[0.3, 0.3, 3.5, 16]} />
-              <meshStandardMaterial color="#f8fafc" />
-            </mesh>
-            <mesh position={[px, 1.75, 0]} castShadow>
-              <cylinderGeometry args={[0.3, 0.3, 3.5, 16]} />
-              <meshStandardMaterial color="#f8fafc" />
-            </mesh>
-            <mesh position={[px, 1.75, 14]} castShadow>
-              <cylinderGeometry args={[0.3, 0.3, 3.5, 16]} />
-              <meshStandardMaterial color="#f8fafc" />
-            </mesh>
+            {[-14, -2].map((pz) => (
+              <mesh key={pz} position={[px, 1.75, pz]} castShadow>
+                <cylinderGeometry args={[0.3, 0.3, 3.5, 16]} />
+                <meshStandardMaterial color="#f8fafc" />
+              </mesh>
+            ))}
           </React.Fragment>
         ))}
+        <mesh position={[-(2 + D3 / 2), 1.75, 12]} castShadow>
+          <cylinderGeometry args={[0.3, 0.3, 3.5, 16]} />
+          <meshStandardMaterial color="#f8fafc" />
+        </mesh>
       </group>
 
       {/* 屋外階段B */}
